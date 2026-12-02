@@ -31,6 +31,9 @@
 #include "udp.h"
 #include "util.h"
 #include "web.h"
+#ifdef USB_DASHBOARD
+#include "usb_dashboard.h"
+#endif
 #ifdef HAS_BLE_WRITER
 #include "ble_writer.h"
 #include "od_keys.h"
@@ -172,6 +175,9 @@ void setup() {
     } else {
         cleanupCurrent();
     }
+#ifdef USB_DASHBOARD
+    xTaskCreate(usbDashboardTask, "usb-dashboard", 8000, NULL, 4, NULL);
+#endif
     xTaskCreate(APTask, "AP Process", 6000, NULL, 5, NULL);
     vTaskDelay(10 / portTICK_PERIOD_MS);
 

@@ -32,5 +32,12 @@ $PROJECT_DIR/
 # OS generated files
 .DS_Store
 
+# Local PlatformIO/Python build state
+.platformio/
+ESP32_AP-Flasher/.pio/
+.venv/
+__pycache__/
+*.py[cod]
+
 # Jetbrains IDE
 .idea/

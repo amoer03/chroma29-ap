@@ -1,0 +1,26 @@
+{
+  "port": "/dev/serial/by-id/replace-with-your-openepaperlink-ap",
+  "panels": [
+    {
+      "mac": "0011223344556677",
+      "title": "Workshop",
+      "lines": [
+        "Temperature 21.4 C",
+        "Humidity 48%",
+        "All systems normal"
+      ],
+      "fontSize": 27,
+      "color": "black"
+    },
+    {
+      "mac": "8899AABBCCDDEEFF",
+      "title": "Jobs",
+      "lines": [
+        "Printer: idle",
+        "Queue: 0"
+      ],
+      "fontSize": 30,
+      "color": "red"
+    }
+  ]
+}

@@ -1,4 +1,81 @@
-# OpenEPaperLink
+# Chroma29 USB Dashboard AP
+
+This fork adds a USB-serial control plane to the OpenEPaperLink access point.
+It keeps the proven RF queue, image conversion and Chroma sub-GHz support, but
+a Raspberry Pi or other host can update one or many displays without using the
+Wi-Fi web interface.
+
+The supported build targets are `ESP32_S3_SIMPLE_USB_AP` and
+`ESP32_S3_16_8_YELLOW_USB_AP`. Both use an ESP32-S3 host with the
+OpenEPaperLink C6/H2 + CC1101 radio. The CC1101 is required for DisplayData
+Chroma tags; an SX1262 LoRa module is not compatible with their radio protocol.
+
+## USB dashboard quick start
+
+Build and flash the ESP32-S3 application and filesystem:
+
+```bash
+cd ESP32_AP-Flasher
+pio run -e ESP32_S3_SIMPLE_USB_AP
+pio run -e ESP32_S3_SIMPLE_USB_AP -t upload
+pio run -e ESP32_S3_SIMPLE_USB_AP -t uploadfs
+cd ..
+```
+
+Install the host dependencies and find tags that have checked in:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r host/requirements.txt
+python host/c29ap.py --port /dev/ttyACM0 hello
+python host/c29ap.py --port /dev/ttyACM0 list
+```
+
+Send an image or render text on the host and transmit it over USB:
+
+```bash
+python host/c29ap.py --port /dev/ttyACM0 image 0011223344556677 dashboard.png
+python host/c29ap.py --port /dev/ttyACM0 text 0011223344556677 \
+  "Temperature 21.4 C" --title "Workshop" --font-size 28
+```
+
+For several dashboards, copy `host/dashboard.example.json`, fill in the tag
+MACs shown by `list`, and run:
+
+```bash
+python host/dashboard_example.py dashboard.json
+# or refresh periodically
+python host/dashboard_example.py dashboard.json --watch 300
+```
+
+The USB feature is additive: the normal web UI remains available if Wi-Fi is
+configured. With no saved Wi-Fi network the AP can still accept USB commands;
+its configuration hotspot may remain visible but is not needed for dashboard
+updates. The Chroma29 tag definition (`82.json`) is bundled in the filesystem,
+so image conversion for these tags does not require the AP to download its tag
+metadata first.
+
+- [USB protocol specification](docs/USB_PROTOCOL.md)
+- [Host tool](host/c29ap.py)
+- [Multi-display example](host/dashboard_example.py)
+
+## Hardware note
+
+Chroma29 `JA0...B` / `JC0...B` tags use the OpenEPaperLink sub-GHz path.
+Use an AP design with a CC1101, such as the Yellow AP or Simple AP radio
+assembly. An ESP32-S3 alone has no compatible Chroma radio, and SX1262-based
+LoRa boards cannot substitute for the CC1101.
+
+The tags themselves must run RF-capable Chroma firmware. The separate
+`chroma29-wired-uart` tag firmware intentionally bypasses RF, so a tag running
+that image will not check in to this AP; reflash an appropriate
+`Tag_FW_Chroma` RF image before using it wirelessly.
+
+## Upstream OpenEPaperLink
+
+This repository is based on the official OpenEPaperLink core project. The
+upstream documentation follows.
 
 This is an alternative firmware and protocol for the multiple Electronic Shelf Labels. It can be used to set up E-Paper tags and supply them with content.
 
