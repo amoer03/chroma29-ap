@@ -12,6 +12,9 @@
 #include "commstructs.h"
 #include "newproto.h"
 #include "radiotransport.h"
+#ifdef LOCAL_CHROMA_RADIO
+#include "localradio.h"
+#endif
 #include "serialap.h"
 #include "tag_db.h"
 #include "web.h"
@@ -31,7 +34,13 @@ struct v2Outstanding {
 
 class V2Transport : public RadioTransport {
    public:
-    const char* name() override { return "v2"; }
+    const char* name() override {
+#ifdef LOCAL_CHROMA_RADIO
+        return "on-chip v2";
+#else
+        return "v2";
+#endif
+    }
     uint16_t sendBlock(const void* data, uint16_t len, uint64_t ver, uint32_t offset, uint32_t totalSize) override;
     bool cacheBlock(const void* data, uint16_t len, uint64_t ver, uint32_t offset, uint32_t totalSize) override;
     bool sendDataAvail(struct pendingData* pending) override;
@@ -97,6 +106,9 @@ class V2Transport : public RadioTransport {
 };
 
 static V2Transport v2Transport;
+#ifdef LOCAL_CHROMA_RADIO
+RadioTransport* radioTransport = &v2Transport;
+#endif
 RadioTransport* v2RadioTransport() { return &v2Transport; }
 
 // Tag database changes for the radio's allow-list, queued from any task (under the tag database
@@ -140,7 +152,11 @@ void V2Transport::writeFrame(uint8_t type, uint8_t seq, uint8_t flags, const voi
     const size_t n = v2BuildFrame(type, seq, flags, payload, len, wire);
     if (!n) return;
     xSemaphoreTake(writeMutex, portMAX_DELAY);
+#ifdef LOCAL_CHROMA_RADIO
+    localRadioSend(wire, n);
+#else
     AP_SERIAL_PORT.write(wire, n);
+#endif
     xSemaphoreGive(writeMutex);
 }
 
@@ -526,6 +542,9 @@ bool V2Transport::ping() {
     const bool ok = request(V2_HEARTBEAT, nullptr, 0, &respType, resp, &respLen);
     txEnd();
     if (ok && respType == V2_STATUS) applyStatus(resp, respLen);
+#ifdef LOCAL_CHROMA_RADIO
+    if (!apInfo.hasSubGhz) return false;
+#endif
     return ok && respType == V2_STATUS;
 }
 
@@ -540,7 +559,12 @@ bool V2Transport::requestInfo() {
 
 void V2Transport::onIdle() {
     // a frame whose end never came: drop it rather than glue it to the next one
-    if (rxLen && !AP_SERIAL_PORT.available() && millis() - lastByteMs > 20) {
+#ifdef LOCAL_CHROMA_RADIO
+    const bool waiting = localRadioAvailable();
+#else
+    const bool waiting = AP_SERIAL_PORT.available();
+#endif
+    if (rxLen && !waiting && millis() - lastByteMs > 20) {
         rxLen = 0;
         rxDiscard = false;
     }
@@ -673,6 +697,8 @@ bool v2StartLink() {
     // the reader hands bytes to radioTransport, so switch first; the HELLO_REPLY must reach v2
     radioTransport = &v2Transport;
     if (v2Transport.start()) return true;
+#ifndef LOCAL_CHROMA_RADIO
     radioTransport = legacyRadioTransport();
+#endif
     return false;
 }

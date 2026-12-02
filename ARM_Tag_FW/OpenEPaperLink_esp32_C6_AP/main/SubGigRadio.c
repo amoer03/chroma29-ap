@@ -382,7 +382,8 @@ SubGigErr SubGig_radio_init(uint8_t ch)
       }
 
    // install gpio isr service
-      if((Err = gpio_install_isr_service(0)) != 0) {
+      Err = gpio_install_isr_service(0);
+      if(Err != ESP_OK && Err != ESP_ERR_INVALID_STATE) {
          ErrLine = __LINE__;
          break;
       }
@@ -415,9 +416,7 @@ SubGigErr SubGig_radio_init(uint8_t ch)
 
    if(ErrLine != 0) {
       LOGA("%s#%d: failed %d\n",__FUNCTION__,ErrLine,Err);
-      if(Err == 0) {
-         Ret = ESP_FAIL;
-      }
+      Ret = ESP_FAIL;
    }
    return Ret;
 }

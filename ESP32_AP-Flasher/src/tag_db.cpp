@@ -383,7 +383,11 @@ void initAPconfig() {
         configFile.close();
     }
     config.channel = APconfig["channel"].is<uint8_t>() ? APconfig["channel"] : 0;
+#ifdef LOCAL_CHROMA_RADIO
+    config.subghzchannel = APconfig["subghzchannel"] | 104;
+#else
     config.subghzchannel = APconfig["subghzchannel"].is<uint8_t>() ? APconfig["subghzchannel"] : 0;
+#endif
     config.subghzspeed = APconfig["subghzspeed"].is<uint8_t>() ? APconfig["subghzspeed"] : 0;
     if (APconfig["alias"]) strlcpy(config.alias, APconfig["alias"], sizeof(config.alias));
     config.led = APconfig["led"].is<uint8_t>() ? APconfig["led"] : 255;

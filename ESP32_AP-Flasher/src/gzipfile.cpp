@@ -1,6 +1,10 @@
 #include "gzipfile.h"
 
+#if __has_include("rom/miniz.h")
 #include "rom/miniz.h"
+#else
+#include "miniz.h"
+#endif
 
 // Skip the gzip header (RFC 1952). Returns the offset of the deflate data, or 0 if the header is invalid.
 static size_t gzipDataOffset(const uint8_t *data, const size_t size) {

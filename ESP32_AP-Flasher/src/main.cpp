@@ -31,6 +31,9 @@
 #include "udp.h"
 #include "util.h"
 #include "web.h"
+#ifdef USB_DASHBOARD
+#include "usb_dashboard.h"
+#endif
 #ifdef HAS_BLE_WRITER
 #include "ble_writer.h"
 #include "od_keys.h"
@@ -63,19 +66,28 @@ void delayedStart(void* parameter) {
 }
 
 void setup() {
+#ifdef LOCAL_CHROMA_RADIO
+    Serial.setRxBufferSize(8192);
+    Serial.setTxBufferSize(2048);
+#endif
 #ifdef UART_LOGGING_TX_ONLY_PIN
     Serial.begin(115200, SERIAL_8N1, -1, UART_LOGGING_TX_ONLY_PIN);
     gpio_set_drive_capability((gpio_num_t)FLASHER_AP_RXD, GPIO_DRIVE_CAP_0);
 #else
     Serial.begin(115200);
 #endif
-#if ARDUINO_USB_CDC_ON_BOOT == 1
+#if ARDUINO_USB_CDC_ON_BOOT == 1 && !defined(LOCAL_CHROMA_RADIO)
     Serial.setTxTimeoutMs(0); // workaround bug in USB CDC that slows down serial output when no usb connected
 #endif
     Serial.print(">\r\n");
     // A single LittleFS call (used-space walk, block allocation) can keep the idle task of core 0 from running
     // for longer than the default 5 s. That is slow, not hung: allow 30 s before the task watchdog resets.
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    const esp_task_wdt_config_t wdt = {30000, 1, true};
+    if (esp_task_wdt_reconfigure(&wdt) == ESP_ERR_INVALID_STATE) esp_task_wdt_init(&wdt);
+#else
     esp_task_wdt_init(30, true);
+#endif
 #ifdef HAS_TFT
     extern void yellow_ap_display_init(void);
     yellow_ap_display_init();
@@ -172,6 +184,9 @@ void setup() {
     } else {
         cleanupCurrent();
     }
+#ifdef USB_DASHBOARD
+    xTaskCreate(usbDashboardTask, "usb-dashboard", 8000, NULL, 4, NULL);
+#endif
     xTaskCreate(APTask, "AP Process", 6000, NULL, 5, NULL);
     vTaskDelay(10 / portTICK_PERIOD_MS);
 

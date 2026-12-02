@@ -1,4 +1,115 @@
-# OpenEPaperLink
+# Chroma29 Wi-Fi and USB Access Point
+
+Run the OpenEPaperLink web interface and the C29AP1 USB dashboard protocol on
+one ESP32-C6. Both use the same tag database, image conversion and RF queue.
+The CC1101 sends updates to Chroma tags when they check in. A USB host can
+send images without a Wi-Fi connection.
+
+## Hardware
+
+Use an ESP32-C6 board with 8 MB flash and native USB, such as the Espressif
+ESP32-C6-DevKitC-1 or Waveshare ESP32-C6-DEV-KIT-N8, a 3.3 V CC1101 module
+such as the Ebyte E07-900M10S, and an 868 MHz antenna.
+
+| CC1101 | ESP32-C6 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SCK | GPIO6 |
+| MOSI / SI | GPIO7 |
+| MISO / SO | GPIO2 |
+| CSN | GPIO10 |
+| GDO0 | GPIO18 |
+| GDO2 | GPIO19 |
+
+Use the C6's native USB connector for the host. On boards with separate USB
+and UART connectors, choose the one labelled **USB**. GPIO12 and GPIO13
+are used by native USB. The pin assignments live in
+[`build_local_radio.py`](ESP32_AP-Flasher/build_local_radio.py).
+
+## Build and flash
+
+On a fresh board, download `chroma29-c6-full.bin` from
+[Releases](https://github.com/amoer03/chroma29-usb-ap/releases) and flash it
+at address `0x0` using esptool. The combined image includes LittleFS and
+reinitializes the board's stored settings and tag database.
+
+```bash
+esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 chroma29-c6-full.bin
+```
+
+On macOS, use the board's `/dev/cu.usbmodem…` port in place of
+`/dev/ttyACM0`.
+
+### Build from source
+
+Build the C6 application and load its LittleFS image. The filesystem contains
+the upstream web interface and the Chroma29 tag definition.
+
+```bash
+cd ESP32_AP-Flasher
+pio run -e ESP32_C6_CHROMA_USB_AP
+pio run -e ESP32_C6_CHROMA_USB_AP -t upload
+pio run -e ESP32_C6_CHROMA_USB_AP -t uploadfs
+cd ..
+```
+
+## Wi-Fi setup
+
+Join the OpenEPaperLink configuration hotspot and follow the
+setup page. The default sub-GHz channel is 104 (868.027 MHz). The usual
+OpenEPaperLink web controls remain available on your Wi-Fi network. The
+C6 build supports the Chroma sub-GHz RF path.
+
+## Send an image over USB
+
+Install the host dependencies and find tags that have checked in:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r host/requirements.txt
+python host/c29ap.py --port /dev/ttyACM0 hello
+python host/c29ap.py --port /dev/ttyACM0 list
+```
+
+Send an image or render text on the host and transmit it over USB:
+
+```bash
+python host/c29ap.py --port /dev/ttyACM0 image 0011223344556677 dashboard.png
+python host/c29ap.py --port /dev/ttyACM0 text 0011223344556677 \
+  "Temperature 21.4 C" --title "Workshop" --font-size 28
+```
+
+For several dashboards, copy `host/dashboard.example.json`, fill in the tag
+MACs shown by `list`, and run:
+
+```bash
+python host/dashboard_example.py dashboard.json
+# or refresh periodically
+python host/dashboard_example.py dashboard.json --watch 300
+```
+
+The host tool resizes images to the tag's pixel dimensions and sends JPEG
+bytes. The firmware accepts up to 48 KiB per USB image. The tag displays the
+image after it checks in and finishes downloading it.
+
+- [USB protocol specification](docs/USB_PROTOCOL.md)
+- [Host tool](host/c29ap.py)
+- [Multi-display example](host/dashboard_example.py)
+
+## Tag firmware
+
+Flash the RF-capable full image from
+[`Tag_FW_Chroma`](https://github.com/OpenEPaperLink/Tag_FW_Chroma) for your
+tag model. For Chroma29 `JA0...B` / `JC0...B`, use the `chroma29` build.
+If you previously flashed the wired-UART-only build, reflash the RF
+image so that the tag can check in to the AP.
+
+## Upstream OpenEPaperLink
+
+This repository is based on the official OpenEPaperLink core project. The
+upstream documentation follows.
 
 This is an alternative firmware and protocol for the multiple Electronic Shelf Labels. It can be used to set up E-Paper tags and supply them with content.
 

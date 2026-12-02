@@ -8,7 +8,11 @@
 // (async_tcp) doesn't write them to flash: a LittleFS write takes about 1 s per 32 KB and stalls it.
 // Per tag only the newest image is kept.
 
+#ifdef LOCAL_CHROMA_RADIO
+#define IMAGE_UPLOAD_MAX_SIZE (48 * 1024)
+#else
 #define IMAGE_UPLOAD_MAX_SIZE (1024 * 1024)        // one upload (the whole request body)
+#endif
 #define IMAGE_UPLOAD_BUDGET (4 * 1024 * 1024)      // all uploads being received or waiting, at most half the PSRAM
 #define IMAGE_UPLOAD_PSRAM_RESERVE (1024 * 1024)   // PSRAM that stays free, for the sprite of the conversion
 

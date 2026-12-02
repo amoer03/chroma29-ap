@@ -60,7 +60,11 @@ void initTime(void* parameter) {
     // one address; a cached pool.ntp.org answer can point to a server that doesn't respond for minutes).
     // With several servers, lwIP moves on to the next one without any delay when a name doesn't resolve,
     // which flooded the DNS server when there was no internet (#167). With one server it backs off.
+#if ESP_IDF_VERSION_MAJOR >= 5
+    if (esp_sntp_enabled()) esp_sntp_stop();
+#else
     if (sntp_enabled()) sntp_stop();
+#endif
     sntp_setoperatingmode(SNTP_OPMODE_POLL);
     const ip_addr_t* dhcpServer = sntp_getserver(0);
     if (dhcpServer == nullptr || ip_addr_isany(dhcpServer)) {
@@ -213,6 +217,7 @@ void logCoreDump() {
 #endif
         logLine(buffer);
 
+#if CONFIG_IDF_TARGET_ARCH_XTENSA
         String backtrace = "Backtrace:";
         for (uint32_t i = 0; i < summary->exc_bt_info.depth && i < 16; i++) {
             snprintf(buffer, sizeof(buffer), " 0x%08lx", (unsigned long)summary->exc_bt_info.bt[i]);
@@ -220,6 +225,7 @@ void logCoreDump() {
         }
         if (summary->exc_bt_info.corrupted) backtrace += " |<-CORRUPTED";
         logLine(backtrace);
+#endif
     }
     free(summary);
 #endif

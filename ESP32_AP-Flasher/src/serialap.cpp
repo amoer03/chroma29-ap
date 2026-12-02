@@ -17,6 +17,9 @@
 #include "zbs_interface.h"
 #include "wifimanager.h"
 #include "radiotransport.h"
+#ifdef LOCAL_CHROMA_RADIO
+#include "localradio.h"
+#endif
 #include "radioselftest.h"
 #include "../../oepl-radio-v2.h"
 
@@ -127,6 +130,7 @@ void setAPstate(bool isOnline, uint8_t state) {
 
 // Reset the tag
 void APTagReset() {
+#ifndef LOCAL_CHROMA_RADIO
     Serial.println("Resetting tag");
     uint8_t powerPins = sizeof(APpowerPins);
     if (powerPins > 0 && APpowerPins[0] == -1)
@@ -145,6 +149,7 @@ void APTagReset() {
     vTaskDelay(100 / portTICK_PERIOD_MS);
     digitalWrite(AP_RESET_PIN, HIGH);
     vTaskDelay(100 / portTICK_PERIOD_MS);
+#endif
 }
 
 // The checks on the AP state live here; what goes over the wire is the transport's job
@@ -288,13 +293,21 @@ void rxSerialTask(void* parameter) {
     LOG("rxSerialTask starting\n");
     while (!apReaderStop) {
         radioTransport->onIdle();
+#ifdef LOCAL_CHROMA_RADIO
+        while (localRadioAvailable()) {
+            radioTransport->onByte(localRadioReadByte());
+        }
+#else
         while (AP_SERIAL_PORT.available()) {
             radioTransport->onByte(AP_SERIAL_PORT.read());
         }
+#endif
         vTaskDelay(1 / portTICK_PERIOD_MS);
     }
 
+#ifndef LOCAL_CHROMA_RADIO
     AP_SERIAL_PORT.end();
+#endif
     LOG("rxSerialTask stopped\n");
     apReaderTask = nullptr;
     vTaskDelete(NULL);
@@ -306,6 +319,9 @@ bool apReaderRunning() { return apReaderTask != nullptr; }
 // running reader frees its receive buffer, and a second reader shares the parser state with it.
 bool startApReader() {
     if (apReaderTask) return true;
+#ifdef LOCAL_CHROMA_RADIO
+    if (!startLocalRadio()) return false;
+#else
 #ifdef HAS_ELECROW_ADV_2_8
     // Set GPIO45 low to connect the wireless interface to the multiplexed pins
     pinMode(45, OUTPUT);
@@ -325,13 +341,16 @@ bool startApReader() {
     AP_SERIAL_PORT.begin(115200, SERIAL_8N1, FLASHER_AP_RXD, FLASHER_AP_TXD);
 #endif
 #endif
+#endif
     apReaderStop = false;
     // the handle is set before the task can run, so it never sees itself unregistered.
     // 1750 bytes left 616 free in normal use, too little for one ESP_LOG (vprintf) from the UART driver.
     // 4096 since protocol v2: frame decoding and the ACKs it sends run in this task too
     if (xTaskCreate(rxSerialTask, "rxSerialTask", 4096, NULL, 11, (TaskHandle_t*)&apReaderTask) != pdPASS) {
         apReaderTask = nullptr;
+#ifndef LOCAL_CHROMA_RADIO
         AP_SERIAL_PORT.end();
+#endif
         return false;
     }
     return true;
@@ -461,7 +480,7 @@ void segmentedShowIp() {
     vTaskDelay(2000 / portTICK_PERIOD_MS);
 }
 
-#ifndef SAVE_SPACE
+#if !defined(SAVE_SPACE) && !defined(LOCAL_CHROMA_RADIO)
 // FRM1, then both sides change to V2_BAUD and the S3 sends HELLO (oepl-radio-v2.h)
 static bool startFramedLink() {
     if (!radioTransport->enableFraming()) return false;
@@ -475,6 +494,18 @@ static bool startFramedLink() {
 #endif
 
 bool bringAPOnline(uint8_t newState) {
+#ifdef LOCAL_CHROMA_RADIO
+    setAPstate(false, AP_STATE_COMING_ONLINE);
+    if (startApReader() && v2StartLink() && apInfo.hasSubGhz) {
+        curChannel.subghzchannel = config.subghzchannel;
+        if (sendChannelPower(&curChannel)) {
+            setAPstate(newState == AP_STATE_ONLINE, newState);
+            return true;
+        }
+    }
+    setAPstate(false, AP_STATE_FAILED);
+    return false;
+#else
 #ifdef BLE_ONLY
     apInfo.state = AP_STATE_NORADIO;
 #endif
@@ -545,6 +576,7 @@ bool bringAPOnline(uint8_t newState) {
     }
     radioTransport = legacyRadioTransport();
     return false;
+#endif
 }
 
 bool checkRadio() {
@@ -588,6 +620,14 @@ void APTask(void* parameter) {
 #endif
     bringAPOnline();
 
+#ifdef LOCAL_CHROMA_RADIO
+    if (apInfo.isOnline) {
+        ShowAPInfo();
+        refreshAllPending();
+    } else {
+        Serial.println("Chroma radio unavailable. Check the CC1101 and restart the AP.");
+    }
+#else
 #ifndef C6_OTA_FLASHING
     if (checkForcedAPFlash() && FLASHER_AP_MOSI != -1) {
         if (apInfo.type == SOLUM_SEG_UK && apInfo.isOnline) {
@@ -750,6 +790,7 @@ void APTask(void* parameter) {
         }
     }
 
+#endif
     uint8_t attempts = 0;
     uint32_t lastPingMs = 0;
     while (1) {

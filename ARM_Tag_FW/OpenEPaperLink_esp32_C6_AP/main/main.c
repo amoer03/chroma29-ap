@@ -125,7 +125,9 @@ static int16_t burstLateMs = 0;
 
 // The S3 sends a HEARTBEAT every second. Without any frame for this long it is gone (rebooted, or
 // reset its end of the line): go back to the ASCII protocol at 115200 baud, where it starts again.
+#ifndef LOCAL_CHROMA_RADIO
 #define V2_LINK_LOST_MS 5000
+#endif
 
 #define NO_SUBGHZ_CHANNEL  255
 uint8_t curSubGhzChannel;
@@ -324,6 +326,7 @@ static uint8_t subGhzChannelForS3() {
     return V2_NO_SUBGHZ_CHANNEL;
 }
 
+#ifndef LOCAL_CHROMA_RADIO
 void espNotifyAPInfo() {
     pr("TYP>%02X", HW_TYPE);
     pr("VER>%04X", version);
@@ -380,6 +383,7 @@ static bool processAscii(uint8_t lastchar) {
     }
     return false;
 }
+#endif
 
 // --- requests from the S3 (v2) ------------------------------------------------------------------
 
@@ -904,6 +908,12 @@ void sendPong(void *buf) {
     radioTx(radiotxbuffer);
 }
 
+#ifdef LOCAL_CHROMA_RADIO
+void localRadioTask(void *arg) {
+    (void)arg;
+    radioWakeTask = xTaskGetCurrentTaskHandle();
+    init_led();
+#else
 void app_main(void) {
     radioWakeTask = xTaskGetCurrentTaskHandle();
     esp_event_loop_create_default();
@@ -911,6 +921,7 @@ void app_main(void) {
     init_nvs();
     init_led();
     init_second_uart();
+#endif
 
     requestedData.blockId = 0xFF;
     // clear the array with pending information
@@ -930,12 +941,16 @@ void app_main(void) {
     radioSetTxPower(10);
     cacheInit();  // last: takes what is left of the heap
 
+#ifdef LOCAL_CHROMA_RADIO
+    v2Start();
+#else
     pr("RES>");
     pr("RDY>");
 #ifdef CONFIG_IDF_TARGET_ESP32C6
     ESP_LOGI(TAG, "C6 ready!");
 #else
     ESP_LOGI(TAG, "H2 ready!");
+#endif
 #endif
 
     housekeepingTimer = getMillis();
@@ -1017,6 +1032,9 @@ void app_main(void) {
             uint8_t serialBuf[256];
             int     serialLen;
             while ((serialLen = uartRead(serialBuf, sizeof(serialBuf))) > 0) {
+#ifdef LOCAL_CHROMA_RADIO
+                v2RxBytes(serialBuf, serialLen);
+#else
                 if (v2Active()) {
                     v2RxBytes(serialBuf, serialLen);
                 } else {
@@ -1024,13 +1042,16 @@ void app_main(void) {
                         if (processAscii(serialBuf[i])) break;
                     }
                 }
+#endif
             }
+#ifndef LOCAL_CHROMA_RADIO
             if (v2Active() && v2MsSinceLastFrame() > V2_LINK_LOST_MS) {
                 ESP_LOGW(TAG, "no frames from the S3, back to the ASCII protocol");
                 v2Stop();
                 uart_switch_speed(115200);
                 uartFlushInput();
             }
+#endif
 
             if (blockStartTimer) {
                 int32_t late = (int32_t)(getMillis() - blockStartTimer);

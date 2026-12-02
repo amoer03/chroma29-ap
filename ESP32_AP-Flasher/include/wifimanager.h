@@ -10,6 +10,7 @@
 #define WIFI_MANAGER_H
 
 #include <WiFi.h>
+#include <esp_mac.h>
 
 enum WifiStatus {
     NOINIT,

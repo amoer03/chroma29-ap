@@ -86,8 +86,16 @@ void esp_ieee802154_transmit_done(const uint8_t *frame, const uint8_t *ack, esp_
        }
     }
 }
+#ifndef LOCAL_CHROMA_RADIO
 static bool zigbee_is_enabled = false;
+#endif
 void radio_init(uint8_t ch) {
+#ifdef LOCAL_CHROMA_RADIO
+    // Chroma uses the CC1101. Leave the C6's 2.4 GHz PHY to Wi-Fi.
+    uint8_t mac[8];
+    ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_IEEE802154));
+    for (size_t i = 0; i < sizeof(mac); ++i) mSelfMac[i] = mac[sizeof(mac) - 1 - i];
+#else
     if (packet_buffer == NULL) packet_buffer = xQueueCreate(32, sizeof(struct rxItem));
 
     // this will trigger a "IEEE802154 MAC sleep init failed" when called a second time, but it works
@@ -131,15 +139,18 @@ void radio_init(uint8_t ch) {
              mSelfMac[0], mSelfMac[1], mSelfMac[2], mSelfMac[3],
              mSelfMac[4], mSelfMac[5], mSelfMac[6], mSelfMac[7],
              esp_ieee802154_get_short_address());
+#endif
 }
 
 // uint32_t lastZbTx = 0;
 bool radioTx(uint8_t *packet) {
+#ifndef LOCAL_CHROMA_RADIO
 #ifdef CONFIG_OEPL_SUBGIG_SUPPORT
 // The subghz driver uses DMA 
     static DMA_ATTR uint8_t txPKT[130];
 #else
     static uint8_t txPKT[130];
+#endif
 #endif
     led_flash(1);
     radioTxFrames++;
@@ -150,6 +161,9 @@ bool radioTx(uint8_t *packet) {
 		return SubGig_radioTx(packet);
 	}
 #endif
+#ifdef LOCAL_CHROMA_RADIO
+    return false;
+#else
 	while (isInTransmit) {
 	}
 	// Only now: the radio reads txPKT while it sends the previous frame. Copying before the wait
@@ -159,9 +173,11 @@ bool radioTx(uint8_t *packet) {
 	isInTransmit = 1;
 	esp_ieee802154_transmit(txPKT, false);
 	return true;
+#endif
 }
 
 void radioSetChannel(uint8_t ch) {
+#ifndef LOCAL_CHROMA_RADIO
     // Only the channel: a full radio_init() disabled and re-enabled the radio and blinked the LEDs
     // for 400 ms, during which tags were not answered. Receiving again applies the new channel.
     while (isInTransmit) {
@@ -169,6 +185,7 @@ void radioSetChannel(uint8_t ch) {
     esp_ieee802154_set_channel(ch);
     esp_ieee802154_receive();
     ESP_LOGW(TAG, "channel %d", ch);
+#endif
 }
 
 void radioSetTxPower(uint8_t power) {}
@@ -176,6 +193,7 @@ void radioSetTxPower(uint8_t power) {}
 bool radioTxBusy(void) { return isInTransmit != 0; }
 
 int8_t commsRxUnencrypted(uint8_t *data) {
+#ifndef LOCAL_CHROMA_RADIO
     static struct rxItem item;
     // Don't block here: the main loop sleeps in ulTaskNotifyTake() and is woken by frames and serial data
     if (xQueueReceive(packet_buffer, (void *)&item, 0) == pdTRUE) {
@@ -187,6 +205,7 @@ int8_t commsRxUnencrypted(uint8_t *data) {
         memcpy(data, &item.frame[1], item.frame[0] + 1);
         return item.frame[0] - 2;
     }
+#endif
 #ifdef CONFIG_OEPL_SUBGIG_SUPPORT
     if(gSubGigData.Enabled) {
        int8_t Ret = SubGig_commsRxUnencrypted(data);

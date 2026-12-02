@@ -12,7 +12,11 @@ static const char *TAG = "CACHE";
 
 // A burst sends whole parts, so the last part reads up to here
 #define CACHE_BUF_SIZE    (BLOCK_MAX_PARTS * BLOCK_PART_DATA_SIZE)
+#ifdef LOCAL_CHROMA_RADIO
+#define CACHE_MAX_BLOCKS  4     // The C6 also runs Wi-Fi and image conversion.
+#else
 #define CACHE_MAX_BLOCKS  64
+#endif
 #define CACHE_HEAP_RESERVE (48 * 1024)  // left free for the rest of the firmware
 
 _Static_assert(CACHE_BUF_SIZE >= BLOCK_XFER_BUFFER_SIZE, "a block and its header fit");

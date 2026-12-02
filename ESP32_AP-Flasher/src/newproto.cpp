@@ -4,6 +4,7 @@
 #include <FS.h>
 #include <HTTPClient.h>
 #include <MD5Builder.h>
+#include <WiFiClient.h>
 #include <time.h>
 
 #include <algorithm>
