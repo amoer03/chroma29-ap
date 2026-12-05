@@ -6,6 +6,9 @@ CC1110-based Chroma29 relays sub-GHz frames in both directions. The display tags
 use the regular Chroma RF firmware. This profile uses the Chroma 250 kbit/s RF
 configuration and defaults to channel 104 (868.027 MHz).
 
+The optional [button programmer](PROGRAMMER.md) uses a second connector to
+install the Chroma29 display firmware on a fresh tag.
+
 ## Wiring
 
 | Radio tag pad | ESP32-C5 | Function |
@@ -25,7 +28,7 @@ link uses UART1 at 1000000 baud, 8N1 with no flow control.
 
 ## Build and flash
 
-Clone [`chroma29-wired-uart`](https://github.com/amoer03/chroma29-wired-uart)
+Clone [`chroma29-tag-firmware`](https://github.com/amoer03/chroma29-tag-firmware)
 next to this repository as `chroma29-uart-firmware`, then build with SDCC and
 GNU objcopy. Use `TAG_FW=/path/to/chroma29-wired-uart` for a different location.
 

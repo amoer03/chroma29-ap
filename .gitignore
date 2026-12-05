@@ -21,6 +21,7 @@
 *.cdb
 *.omf
 *.bin
+!ESP32_AP-Flasher/programmer/fox6_full.bin
 *.lk
 *.o
 sdcc/sdcc

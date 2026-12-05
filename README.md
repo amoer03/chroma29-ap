@@ -29,7 +29,7 @@ from the working AP.
 
 Use the board's USB connector for the dashboard protocol at 115200 baud.
 On macOS this USB-to-UART adapter typically appears as `/dev/cu.usbserial-…`.
-Download `chroma29-nodemcu-usb-ap` from the [NodeMCU GitHub Actions builds](https://github.com/amoer03/chroma29-usb-ap/actions/workflows/nodemcu.yml?query=branch%3ANodeMCU).
+Download `chroma29-nodemcu-usb-ap` from the [NodeMCU GitHub Actions builds](https://github.com/amoer03/chroma29-ap/actions/workflows/nodemcu.yml?query=branch%3ANodeMCU).
 The full image includes the AP application and web interface. Flash it to a
 fresh board at `0x0` with `esptool --chip esp32 --port PORT write-flash 0x0 chroma29-nodemcu-full.bin`.
 The full image reinitializes stored settings and the tag database.
@@ -71,7 +71,7 @@ are used by native USB. The pin assignments live in
 ## Build and flash
 
 On a fresh board, download `chroma29-c6-full.bin` from
-[Releases](https://github.com/amoer03/chroma29-usb-ap/releases) and flash it
+[Releases](https://github.com/amoer03/chroma29-ap/releases) and flash it
 at address `0x0` using esptool. The combined image includes LittleFS and
 reinitializes the board's stored settings and tag database.
 
@@ -172,7 +172,7 @@ tag model. For Chroma29 `JA0...B` / `JC0...B`, use the `chroma29` build.
 If you previously flashed the wired-UART-only build, reflash the RF
 image so that the tag can check in to the AP.
 
-The [FOX6 RF profile](https://github.com/amoer03/chroma29-wired-uart/tree/fox6-rf-ui)
+The [FOX6 RF profile](https://github.com/amoer03/chroma29-tag-firmware/tree/fox6-rf-ui)
 includes the revised status screens and a tested OTA file for these CC1110 tags.
 
 ## Upstream OpenEPaperLink

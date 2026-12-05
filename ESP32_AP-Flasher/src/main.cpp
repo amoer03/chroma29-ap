@@ -248,6 +248,10 @@ void setup() {
     Storage.freeSpace();
     wsSendSysteminfo();
     util::printHeap();
+#ifdef CONFIG_CHROMA29_PROGRAMMER
+    extern void startChroma29Programmer();
+    startChroma29Programmer();
+#endif
 }
 
 void loop() {
