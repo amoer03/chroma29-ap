@@ -4,7 +4,9 @@
 #include "driver/uart.h"
 #include "esp_err.h"
 #include "esp_event.h"
+#ifndef LOCAL_CHROMA_RADIO
 #include "esp_ieee802154.h"
+#endif
 #include "esp_log.h"
 #include "esp_phy_init.h"
 #include "esp_timer.h"
@@ -33,7 +35,6 @@ static const char *TAG = "RADIO";
 
 uint8_t mSelfMac[8];
 volatile uint8_t isInTransmit = 0;
-QueueHandle_t packet_buffer = NULL;
 TaskHandle_t radioWakeTask = NULL;  // main loop task; woken by radio frames and serial data
 int64_t lastRxAgeUs = 0;            // age of the frame commsRxUnencrypted() returned last, from its SFD
 int64_t lastRxSfdUs = 0;            // its SFD time (esp_timer)
@@ -42,6 +43,8 @@ uint8_t lastRxLqi = 0;
 uint32_t radioRxFrames = 0;
 uint32_t radioTxFrames = 0;
 
+#ifndef LOCAL_CHROMA_RADIO
+static QueueHandle_t packet_buffer = NULL;
 struct rxItem {
     int64_t sfdTime;  // esp_timer time of the frame's start-of-frame delimiter
     int8_t rssi;
@@ -86,14 +89,24 @@ void esp_ieee802154_transmit_done(const uint8_t *frame, const uint8_t *ack, esp_
        }
     }
 }
-#ifndef LOCAL_CHROMA_RADIO
 static bool zigbee_is_enabled = false;
 #endif
 void radio_init(uint8_t ch) {
 #ifdef LOCAL_CHROMA_RADIO
-    // Chroma uses the CC1101. Leave the C6's 2.4 GHz PHY to Wi-Fi.
+    // Chroma uses the CC1101. Leave the ESP32's 2.4 GHz PHY to Wi-Fi.
     uint8_t mac[8];
+#if CONFIG_IDF_TARGET_ESP32
+    // Expand the original ESP32's station MAC into a stable EUI-64.
+    uint8_t stationMac[6];
+    ESP_ERROR_CHECK(esp_read_mac(stationMac, ESP_MAC_WIFI_STA));
+    memcpy(mac, stationMac, 3);
+    mac[0] ^= 0x02;
+    mac[3] = 0xff;
+    mac[4] = 0xfe;
+    memcpy(mac + 5, stationMac + 3, 3);
+#else
     ESP_ERROR_CHECK(esp_read_mac(mac, ESP_MAC_IEEE802154));
+#endif
     for (size_t i = 0; i < sizeof(mac); ++i) mSelfMac[i] = mac[sizeof(mac) - 1 - i];
 #else
     if (packet_buffer == NULL) packet_buffer = xQueueCreate(32, sizeof(struct rxItem));

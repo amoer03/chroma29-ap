@@ -1,0 +1,51 @@
+name: NodeMCU USB AP firmware
+
+on:
+  push:
+    branches: [NodeMCU]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PIO_ENV: ESP32_NodeMCU_SubGhz_USB_AP
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install platformio==6.1.19 esptool==4.11.0
+      - name: Test the USB client
+        run: python -m unittest discover -s host/tests
+      - name: Build application and web filesystem
+        working-directory: ESP32_AP-Flasher
+        run: |
+          pio run -e "$PIO_ENV"
+          pio run -e "$PIO_ENV" -t buildfs
+      - name: Package flash images
+        working-directory: ESP32_AP-Flasher
+        run: |
+          build=".pio/build/$PIO_ENV"
+          mkdir -p dist
+          cp "$build/firmware.bin" dist/chroma29-nodemcu-app.bin
+          cp "$build/littlefs.bin" dist/chroma29-nodemcu-littlefs.bin
+          python -m esptool --chip esp32 merge_bin --flash_mode dio --flash_size 4MB \
+            -o dist/chroma29-nodemcu-full.bin \
+            0x1000 "$build/bootloader.bin" \
+            0x8000 "$build/partitions.bin" \
+            0xe000 "$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin" \
+            0x10000 dist/chroma29-nodemcu-app.bin \
+            0x210000 dist/chroma29-nodemcu-littlefs.bin
+          cd dist
+          sha256sum ./*.bin > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chroma29-nodemcu-usb-ap
+          path: ESP32_AP-Flasher/dist
+          if-no-files-found: error

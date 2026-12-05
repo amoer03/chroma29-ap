@@ -190,7 +190,9 @@ void WifiManager::poll() {
 
 #endif
 
+#ifndef USB_DASHBOARD
     pollSerial();
+#endif
 }
 
 void WifiManager::initEth() {
@@ -444,18 +446,18 @@ String WifiManager::WiFi_psk() {
 
 void WifiManager::pollSerial() {
     while (Serial.available() > 0) {
-        char receivedChar = Serial.read();
-
-        if (parse_improv_serial_byte(x_position, receivedChar, x_buffer, onCommandCallback, onErrorCallback)) {
-            x_buffer[x_position++] = receivedChar;
-            if (x_position > 100) {
-                x_position = 0;
-                Serial.println("buffer full!");
-            }
-        } else {
-            x_position = 0;
-        }
+        consumeImprovByte(Serial.read());
     }
+}
+
+bool WifiManager::consumeImprovByte(char byte) {
+    if (x_position >= sizeof(x_buffer)) x_position = 0;
+    if (!parse_improv_serial_byte(x_position, byte, x_buffer, onCommandCallback, onErrorCallback)) {
+        x_position = 0;
+        return false;
+    }
+    x_buffer[x_position++] = byte;
+    return true;
 }
 
 void WifiManager::WiFiEvent(WiFiEvent_t event) {

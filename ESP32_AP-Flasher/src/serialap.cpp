@@ -499,6 +499,7 @@ bool bringAPOnline(uint8_t newState) {
     if (startApReader() && v2StartLink() && apInfo.hasSubGhz) {
         curChannel.subghzchannel = config.subghzchannel;
         if (sendChannelPower(&curChannel)) {
+            apInfo.SubGhzChannel = curChannel.subghzchannel;
             setAPstate(newState == AP_STATE_ONLINE, newState);
             return true;
         }

@@ -57,7 +57,7 @@ static void* psramCalloc(size_t n, size_t size) {
 
 void delayedStart(void* parameter) {
     vTaskDelay(30000 / portTICK_PERIOD_MS);
-    if (config.runStatus != RUNSTATUS_RUN) {
+    if (config.runStatus == RUNSTATUS_INIT || config.runStatus == RUNSTATUS_PAUSE) {
         wsLog("starting content generation");
         config.runStatus = RUNSTATUS_RUN;
     }
@@ -167,8 +167,10 @@ void setup() {
     updateBrightnessFromConfig();
 
     config.runStatus = RUNSTATUS_INIT;
+#ifndef LOCAL_CHROMA_RADIO
     init_web();
     xTaskCreate(initTime, "init time", 5000, NULL, 2, NULL);
+#endif
 
 #ifdef HAS_RGB_LED
     rgbIdle();
@@ -184,11 +186,21 @@ void setup() {
     } else {
         cleanupCurrent();
     }
+#ifdef LOCAL_CHROMA_RADIO
+    const bool recoveringFromPanic = esp_reset_reason() == ESP_RST_PANIC;
+    config.runStatus = recoveringFromPanic ? RUNSTATUS_PAUSE : RUNSTATUS_RUN;
+#endif
 #ifdef USB_DASHBOARD
     xTaskCreate(usbDashboardTask, "usb-dashboard", 8000, NULL, 4, NULL);
 #endif
     xTaskCreate(APTask, "AP Process", 6000, NULL, 5, NULL);
     vTaskDelay(10 / portTICK_PERIOD_MS);
+#ifdef LOCAL_CHROMA_RADIO
+    // The local radio already has its tag database and can answer check-ins
+    // while init_web() tries a saved Wi-Fi network. SNTP runs separately.
+    init_web();
+    xTaskCreate(initTime, "init time", 5000, NULL, 2, NULL);
+#endif
 
 #ifdef HAS_TFT
     // Checkin + touch run in their own task so they keep working even when the
@@ -221,6 +233,9 @@ void setup() {
     xTaskCreate(webFlasherTask, "webflasher", 8000, NULL, 3, NULL);
 #endif
 
+#ifdef LOCAL_CHROMA_RADIO
+    if (recoveringFromPanic) xTaskCreate(delayedStart, "delaystart", 5000, NULL, 2, NULL);
+#else
     esp_reset_reason_t resetReason = esp_reset_reason();
     if (resetReason == ESP_RST_PANIC) {
         Serial.println("Panic! Pausing content generation for 30 seconds");
@@ -228,6 +243,7 @@ void setup() {
     }
 
     xTaskCreate(delayedStart, "delaystart", 5000, NULL, 2, NULL);
+#endif
 
     Storage.freeSpace();
     wsSendSysteminfo();

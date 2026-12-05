@@ -64,6 +64,11 @@ void contentRunner() {
 
     time_t now;
     time(&now);
+    // A cold boot without SNTP starts near the Unix epoch; old check-in
+    // timestamps can then look years away. Explicit local uploads are due
+    // immediately and can wait in the radio queue for the next check-in.
+    const bool clockReady = now >= 1672531200;
+    const bool sleepWindow = clockReady && util::isSleeping(config.sleepTime1, config.sleepTime2);
     uint8_t wifimac[8];
     WiFi.macAddress(wifimac);
     memset(&wifimac[6], 0, 2);
@@ -83,13 +88,14 @@ void contentRunner() {
 
         const bool isAp = memcmp(taginfo->mac, wifimac, 8) == 0;
         const bool due = now >= taginfo->nextupdate || needRedraw(taginfo->contentMode, taginfo->wakeupReason);
-        const bool checkinSoon = taginfo->expectedNextCheckin < now + 300 || isAp || (wsClientCount() && config.stopsleep == 1);
+        const bool checkinSoon = (!clockReady && taginfo->nextupdate == 0) ||
+                                 taginfo->expectedNextCheckin < now + 300 || isAp || (wsClientCount() && config.stopsleep == 1);
         if (taginfo->RSSI && due && config.runStatus == RUNSTATUS_RUN && checkinSoon && spaceLeft() &&
-            !util::isSleeping(config.sleepTime1, config.sleepTime2)) {
+            !sleepWindow) {
                 drawNew(taginfo->mac, taginfo);
                 taginfo->wakeupReason = 0;
         } else if (due && config.runStatus == RUNSTATUS_RUN && now > taginfo->nextupdate + 900 &&
-                   !util::isSleeping(config.sleepTime1, config.sleepTime2)) {
+                   !sleepWindow) {
             // content is overdue for more than 15 minutes: log why (#579)
             String reason;
             if (!taginfo->RSSI) {
@@ -107,14 +113,14 @@ void contentRunner() {
             logLineRateLimited(String("overdue") + hexmac, String(hexmac) + " content overdue: " + reason);
         }
 
-        if (taginfo->expectedNextCheckin > now - 10 && taginfo->expectedNextCheckin < now + 30 && taginfo->pendingIdle == 0 && taginfo->pendingCount == 0 && !isAp) {
+        if (clockReady && taginfo->expectedNextCheckin > now - 10 && taginfo->expectedNextCheckin < now + 30 && taginfo->pendingIdle == 0 && taginfo->pendingCount == 0 && !isAp) {
             int32_t minutesUntilNextUpdate = (taginfo->nextupdate - now) / 60;
             if (minutesUntilNextUpdate > config.maxsleep) {
                 minutesUntilNextUpdate = config.maxsleep;
             }
-            if (util::isSleeping(config.sleepTime1, config.sleepTime2)) {
+            if (sleepWindow) {
                 struct tm timeinfo;
-                getLocalTime(&timeinfo);
+                localtime_r(&now, &timeinfo);
                 struct tm nextSleepTimeinfo = timeinfo;
                 nextSleepTimeinfo.tm_hour = config.sleepTime2;
                 nextSleepTimeinfo.tm_min = 0;

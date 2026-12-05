@@ -1,11 +1,47 @@
 # Chroma29 Wi-Fi and USB Access Point
 
 Run the OpenEPaperLink web interface and the C29AP1 USB dashboard protocol on
-one ESP32-C6. Both use the same tag database, image conversion and RF queue.
+one ESP32. Both use the same tag database, image conversion and RF queue.
 The CC1101 sends updates to Chroma tags when they check in. A USB host can
 send images without a Wi-Fi connection.
 
+## NodeMCU ESP32 with CC1101
+
+The `NodeMCU` branch adds `ESP32_NodeMCU_SubGhz_USB_AP` for the original
+ESP32 NodeMCU-32S with 4 MB flash. It uses the pin assignments recovered
+from the working AP.
+
+| CC1101 | NodeMCU ESP32 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SCK | GPIO18 |
+| MOSI / SI | GPIO13 |
+| MISO / SO | GPIO27 |
+| CSN | GPIO32 |
+| GDO0 | GPIO25 |
+| GDO2 | GPIO26 |
+
+Use the board's USB connector for the dashboard protocol at 115200 baud.
+On macOS this USB-to-UART adapter typically appears as `/dev/cu.usbserial-…`.
+Download `chroma29-nodemcu-usb-ap` from the [NodeMCU GitHub Actions builds](https://github.com/amoer03/chroma29-usb-ap/actions/workflows/nodemcu.yml?query=branch%3ANodeMCU).
+The full image includes the AP application and web interface. Flash it to a
+fresh board at `0x0` with `esptool --chip esp32 --port PORT write-flash 0x0 chroma29-nodemcu-full.bin`.
+The full image reinitializes stored settings and the tag database.
+
+Build from source in `ESP32_AP-Flasher` with
+`pio run -e ESP32_NodeMCU_SubGhz_USB_AP` and
+`pio run -e ESP32_NodeMCU_SubGhz_USB_AP -t buildfs`.
+
+The local radio uses the saved sub-GHz channel before Wi-Fi connects. After a
+normal boot, USB and web uploads can queue a local image before the clock
+synchronizes. Time-of-day sleep schedules take effect once the clock is valid.
+For USB-only operation, use the commands below. For web uploads without
+internet access, use the local Wi-Fi network or the AP's configuration hotspot.
+
 ## Hardware
+
+### ESP32-C6
 
 Use an ESP32-C6 board with 8 MB flash and native USB, such as the Espressif
 ESP32-C6-DevKitC-1 or Waveshare ESP32-C6-DEV-KIT-N8, a 3.3 V CC1101 module

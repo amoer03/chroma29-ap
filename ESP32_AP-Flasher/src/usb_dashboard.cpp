@@ -11,6 +11,7 @@
 #include "pendingupload.h"
 #include "serialap.h"
 #include "tag_db.h"
+#include "wifimanager.h"
 
 namespace {
 
@@ -322,6 +323,8 @@ void pollCommands() {
         const int value = Serial.read();
         if (value < 0) break;
         const char ch = static_cast<char>(value);
+        // Improv and C29AP1 share one reader. A JPEG payload goes only to C29AP1.
+        if (commandLine.isEmpty() && wm.consumeImprovByte(ch)) continue;
         if (ch == '\n') {
             commandLine.trim();
             if (!commandLine.isEmpty()) handleCommand(commandLine);

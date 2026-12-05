@@ -54,6 +54,7 @@ class WifiManager {
     static String buildHostname(esp_mac_type_t mac_type);
 
    public:
+    bool consumeImprovByte(char byte);
     WifiManager();
 
     WifiStatus wifiStatus;

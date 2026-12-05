@@ -116,7 +116,7 @@ static bool isSleeping(int sleeptime1, int sleeptime2) {
     if (sleeptime1 == sleeptime2) return false;
 
     struct tm timeinfo;
-    getLocalTime(&timeinfo);
+    if (!getLocalTime(&timeinfo, 0)) return false;
     int currentHour = timeinfo.tm_hour;
 
     if (sleeptime1 < sleeptime2) {

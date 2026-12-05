@@ -6,7 +6,6 @@
 #include "driver/uart.h"
 #include "esp_err.h"
 #include "esp_event.h"
-#include "esp_ieee802154.h"
 #include "esp_log.h"
 #include "esp_phy_init.h"
 #include "esp_timer.h"
