@@ -535,6 +535,11 @@ void processPreload(struct espBlockRequest* br) {
 // A v2 radio served a block from its cache. The log line starts with the MAC, so the tag card
 // flashes as it does for a block request on the old protocol.
 void processBlockServed(const struct v2BlockServed* bs) {
+#ifdef CONFIG_OEPL_CC1110_UART
+    char mac[17];
+    mac2hex(bs->mac, mac);
+    Serial.printf("<RFS %s block=%u parts=%u frames=%u late=%d\r\n", mac, bs->blockId, bs->partsRequested, bs->framesSent, bs->lateMs);
+#endif
     PendingItem* queueItem = getQueueItem(bs->mac, bs->dataVer);
     if (queueItem == nullptr) return;
     const uint16_t total = (queueItem->len + BLOCK_DATA_SIZE - 1) / BLOCK_DATA_SIZE;

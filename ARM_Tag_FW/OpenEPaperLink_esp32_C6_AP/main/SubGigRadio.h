@@ -43,6 +43,9 @@ SubGigErr SubGig_radioSetSpeed(uint8_t Speed);
 uint8_t SubGig_radioGetSpeed(void);
 int8_t SubGig_commsRxUnencrypted(uint8_t *data);
 SubGigErr SubGig_FreqTest(bool b866Mhz,bool bStart);
+#ifdef CONFIG_OEPL_CC1110_UART
+void SubGig_uartSetTxPower(uint8_t power);
+#endif
 
 #endif   // _SUBGIG_RADIO_H_
 

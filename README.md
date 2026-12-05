@@ -2,8 +2,13 @@
 
 Run the OpenEPaperLink web interface and the C29AP1 USB dashboard protocol on
 one ESP32. Both use the same tag database, image conversion and RF queue.
-The CC1101 sends updates to Chroma tags when they check in. A USB host can
-send images without a Wi-Fi connection.
+The AP sends updates to Chroma tags when they check in. A USB host can send
+images without a Wi-Fi connection.
+
+## ESP32-C5 with a Chroma29 radio
+
+The `ESP32_C5_CC1110_USB_AP` build uses a spare CC1110-based Chroma29 as the
+sub-GHz radio. See the [radio bridge build and wiring](CC1110_Radio/README.md).
 
 ## NodeMCU ESP32 with CC1101
 

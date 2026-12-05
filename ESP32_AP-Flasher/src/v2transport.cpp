@@ -629,6 +629,11 @@ void V2Transport::handleEvent(uint8_t type, const uint8_t* payload, size_t len) 
         case V2_CHECKIN: {
             if (len < sizeof(struct v2Checkin)) return;
             const struct v2Checkin* ci = (const struct v2Checkin*)payload;
+#ifdef CONFIG_OEPL_CC1110_UART
+            char mac[17];
+            mac2hex(ci->mac, mac);
+            Serial.printf("<RFA %s type=0x%02X kind=%u rssi=%d\r\n", mac, ci->answeredType, ci->kind, ci->rssi);
+#endif
             struct espAvailDataReq* eadr = (struct espAvailDataReq*)calloc(sizeof(struct espAvailDataReq) + 8, 1);
             if (eadr == nullptr) return;
             memcpy(eadr->src, ci->mac, 8);

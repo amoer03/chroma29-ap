@@ -2,8 +2,9 @@ import io
 import json
 import unittest
 import zlib
+from unittest.mock import patch
 
-from host.c29ap import Client, PREFIX, ProtocolError, normalize_mac
+from host.c29ap import Client, PREFIX, TimeoutError, normalize_mac
 
 
 class FakeSerial:
@@ -57,6 +58,19 @@ class ClientTests(unittest.TestCase):
         fake = FakeSerial()
         result = Client(fake, timeout=0.1).hello()
         self.assertEqual(result["event"], "hello")
+
+    def test_hello_retries_after_startup_timeout(self):
+        fake = FakeSerial()
+        client = Client(fake, timeout=0.1)
+        read_message = client._read_message
+
+        def delayed_reply(request_id, deadline):
+            if request_id == 1:
+                raise TimeoutError("AP booting")
+            return read_message(request_id, deadline)
+
+        with patch.object(client, "_read_message", side_effect=delayed_reply):
+            self.assertEqual(client.hello()["id"], 2)
 
     def test_upload_crc_and_payload(self):
         fake = FakeSerial()

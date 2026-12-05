@@ -626,7 +626,11 @@ void APTask(void* parameter) {
         ShowAPInfo();
         refreshAllPending();
     } else {
+#ifdef CONFIG_OEPL_CC1110_UART
+        Serial.println("Chroma radio unavailable. Check the CC1110 UART wiring and restart the AP.");
+#else
         Serial.println("Chroma radio unavailable. Check the CC1101 and restart the AP.");
+#endif
     }
 #else
 #ifndef C6_OTA_FLASHING

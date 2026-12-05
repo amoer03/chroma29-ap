@@ -188,15 +188,27 @@ uint8_t getBlockDataLength() {
 static uint32_t lateRequestsSkipped = 0;
 static uint16_t statusLateSkipped   = 0;  // the same, since the last STATUS
 static bool tooLateToAnswer(uint8_t type, int64_t ageUs) {
+#ifdef CONFIG_OEPL_CC1110_UART
+    // Chroma waits 150 ms for PONG/XFER_COMPLETE_ACK, 200 ms for data info,
+    // and longer for a block ACK. Allow for the queued UART radio bridge.
+    const int64_t pingOrComplete = 100000;
+    const int64_t dataRequest = 150000;
+    const int64_t blockRequest = 250000;
+#else
+    const int64_t pingOrComplete = 5000;
+    const int64_t dataRequest = 5000;
+    const int64_t blockRequest = 7000;
+#endif
     switch (type) {
         case PKT_PING:
+        case PKT_XFER_COMPLETE:
+            return ageUs > pingOrComplete;
         case PKT_AVAIL_DATA_REQ:
         case PKT_AVAIL_DATA_SHORTREQ:
-        case PKT_XFER_COMPLETE:
-            return ageUs > 5000;
+            return ageUs > dataRequest;
         case PKT_BLOCK_REQUEST:
         case PKT_BLOCK_PARTIAL_REQUEST:
-            return ageUs > 7000;
+            return ageUs > blockRequest;
         default:
             return false;
     }
@@ -451,6 +463,12 @@ static void setConfig(const struct v2SetConfig *sc, size_t len, struct v2Reply *
             nak(reply, V2_NAK_INVALID_PARAM);
             return;
         }
+#ifdef CONFIG_OEPL_CC1110_UART
+        if (sc->subghzSpeed != V2_SUBGHZ_SPEED_250K) {
+            nak(reply, V2_NAK_INVALID_PARAM);
+            return;
+        }
+#endif
         curSubGhzSpeed = sc->subghzSpeed;
         if (curSubGhzSpeed == V2_SUBGHZ_SPEED_250K) {
             SubGig_radioSetSpeed(SUBGIG_SPEED_250K);
@@ -459,8 +477,16 @@ static void setConfig(const struct v2SetConfig *sc, size_t len, struct v2Reply *
         }
     }
     if (sc->subghzChannel != V2_CFG_UNCHANGED_U8 && curSubGhzChannel != NO_SUBGHZ_CHANNEL && curSubGhzChannel != sc->subghzChannel) {
+        const SubGigErr result = SubGig_radioSetChannel(sc->subghzChannel);
+#ifdef CONFIG_OEPL_CC1110_UART
+        if (result != SUBGIG_ERR_NONE) {
+            nak(reply, V2_NAK_INVALID_PARAM);
+            return;
+        }
+#else
+        (void)result;
+#endif
         curSubGhzChannel = sc->subghzChannel;
-        SubGig_radioSetChannel(sc->subghzChannel);
     }
 #endif
     if (sc->channel != V2_CFG_UNCHANGED_U8 && curChannel != sc->channel) {
@@ -928,13 +954,17 @@ void app_main(void) {
 
     radio_init(curChannel);
 #ifdef CONFIG_OEPL_SUBGIG_SUPPORT
+#ifdef CONFIG_OEPL_CC1110_UART
+    const char *radioName = "CC1110 UART radio";
+#else
+    const char *radioName = "CC1101";
+#endif
     if(SubGig_radio_init(curSubGhzChannel)) {
-    // Ether we don't have a cc1101 or it's not working
        curSubGhzChannel = NO_SUBGHZ_CHANNEL; 
-       ESP_LOGI(TAG,"CC1101 NOT detected.");
+       ESP_LOGI(TAG, "%s not detected", radioName);
     }
     else {
-       ESP_LOGI(TAG,"CC1101 detected.");
+       ESP_LOGI(TAG, "%s detected", radioName);
     }
 #endif
     radioSetTxPower(10);

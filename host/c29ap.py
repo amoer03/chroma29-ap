@@ -72,7 +72,16 @@ class Client:
         return self._read_message(request_id, time.monotonic() + self.timeout)
 
     def hello(self) -> dict[str, Any]:
-        return self.request("hello")
+        # A USB-to-UART adapter can reset the AP as the serial port opens.
+        deadline = time.monotonic() + self.timeout
+        while True:
+            request_id = self._id()
+            self._write_command({"id": request_id, "cmd": "hello"})
+            try:
+                return self._read_message(request_id, min(deadline, time.monotonic() + 1))
+            except TimeoutError:
+                if time.monotonic() >= deadline:
+                    raise
 
     def status(self, mac: str) -> dict[str, Any]:
         return self.request("status", mac=normalize_mac(mac))
@@ -162,9 +171,17 @@ def open_serial(port: str | None, baud: int = DEFAULT_BAUD):
             raise SystemExit(f"specify --port (automatic candidates: {found})")
         port = candidates[0]
 
-    stream = serial.Serial(port, baudrate=baud, timeout=0.2, write_timeout=10)
+    stream = serial.Serial(baudrate=baud, timeout=0.2, write_timeout=10)
     stream.dtr = False
     stream.rts = False
+    stream.port = port
+    stream.open()
+    if os.name == "posix":
+        import termios
+
+        attributes = termios.tcgetattr(stream.fileno())
+        attributes[2] &= ~termios.HUPCL
+        termios.tcsetattr(stream.fileno(), termios.TCSANOW, attributes)
     return stream
 
 
@@ -333,8 +350,9 @@ def main(argv: Iterable[str] | None = None) -> int:
     stream = open_serial(args.port, args.baud)
     client = Client(stream, timeout=args.timeout)
     try:
+        hello = client.hello()
         if args.command == "hello":
-            print_json(client.hello())
+            print_json(hello)
         elif args.command == "list":
             print_json(client.list_tags())
         elif args.command == "status":

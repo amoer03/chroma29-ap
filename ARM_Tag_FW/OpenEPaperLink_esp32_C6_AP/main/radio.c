@@ -27,6 +27,7 @@
 #include <esp_mac.h>
 #include <math.h>
 #include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 #include "SubGigRadio.h"
 
@@ -95,8 +96,8 @@ void radio_init(uint8_t ch) {
 #ifdef LOCAL_CHROMA_RADIO
     // Chroma uses the CC1101. Leave the ESP32's 2.4 GHz PHY to Wi-Fi.
     uint8_t mac[8];
-#if CONFIG_IDF_TARGET_ESP32
-    // Expand the original ESP32's station MAC into a stable EUI-64.
+#if CONFIG_IDF_TARGET_ESP32 || defined(CONFIG_OEPL_CC1110_UART)
+    // Expand the station MAC into a stable EUI-64.
     uint8_t stationMac[6];
     ESP_ERROR_CHECK(esp_read_mac(stationMac, ESP_MAC_WIFI_STA));
     memcpy(mac, stationMac, 3);
@@ -171,7 +172,13 @@ bool radioTx(uint8_t *packet) {
 	struct MacFrameNormal  *txHeader = (struct MacFrameNormal *) (packet + 1);
 
 	if(txHeader->pan == PROTO_PAN_ID_SUBGHZ) {
+#ifdef CONFIG_OEPL_CC1110_UART
+        const SubGigErr result = SubGig_radioTx(packet);
+        if (result != SUBGIG_ERR_NONE) printf("<RTX failed result=%d len=%u\r\n", result, packet[0]);
+        return result == SUBGIG_ERR_NONE;
+#else
 		return SubGig_radioTx(packet);
+#endif
 	}
 #endif
 #ifdef LOCAL_CHROMA_RADIO
@@ -201,7 +208,11 @@ void radioSetChannel(uint8_t ch) {
 #endif
 }
 
-void radioSetTxPower(uint8_t power) {}
+void radioSetTxPower(uint8_t power) {
+#ifdef CONFIG_OEPL_CC1110_UART
+    SubGig_uartSetTxPower(power);
+#endif
+}
 
 bool radioTxBusy(void) { return isInTransmit != 0; }
 
@@ -223,12 +234,14 @@ int8_t commsRxUnencrypted(uint8_t *data) {
     if(gSubGigData.Enabled) {
        int8_t Ret = SubGig_commsRxUnencrypted(data);
        if(Ret > 0) {
+#ifndef CONFIG_OEPL_CC1110_UART
           // No SFD timestamp from the CC1101; the packet is read right after its interrupt woke us.
           // Without this, the age of the last 802.15.4 frame was used to skip sub-GHz requests.
           lastRxAgeUs = 0;
           lastRxSfdUs = esp_timer_get_time();
           lastRxRssi = 0;
           lastRxLqi = 0;
+#endif
           radioRxFrames++;
           return Ret;
         }

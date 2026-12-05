@@ -30,7 +30,7 @@ std::recursive_mutex &pendingUploadMutex() {
 
 uint8_t *allocUploadBuffer(size_t size) {
     std::lock_guard<std::recursive_mutex> lock(pendingUploadMutex());
-#ifdef LOCAL_CHROMA_RADIO
+#if defined(LOCAL_CHROMA_RADIO) && !defined(BOARD_HAS_PSRAM)
     // Chroma29 JPEGs are small. Leave space for the sprite, radio and Wi-Fi.
     constexpr size_t reserve = 84 * 1024;
     constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
