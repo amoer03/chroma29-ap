@@ -139,6 +139,31 @@ image after it checks in and finishes downloading it.
 - [Host tool](host/c29ap.py)
 - [Multi-display example](host/dashboard_example.py)
 
+## Advent calendar and dashboards
+
+Run the host script with a tarball containing the 48 `12-NN_open.png` and
+`12-NN_closed.png` pictures for the 24 doors. It keeps assignments and RF
+delivery receipts next to the tarball by default. The script runs in the
+foreground and uses the same USB connection for the calendar and dashboards.
+
+```bash
+python host/advent_doors.py pictures.tar.gz --port /dev/ttyACM0 \
+  --extras extra-displays.json --max-in-flight 6
+```
+
+Copy [the extra display example](host/extra-displays.example.json) and replace
+its placeholder MAC addresses with your own. The extra displays have separate
+delivery receipts and are excluded from automatic Advent door assignments.
+
+- `acme-skates` displays the ACME Rocket-Powered Roller Skates offer.
+- `ci` renders the project, build status, and test history from `summary`, a
+  path relative to the config file. See [the Manhattan sample](host/manhattan-ci.example.json).
+- `internet` counts days since the ISO date in `since`, using the calendar's
+  timezone. After an outage, edit `since` and restart the script.
+
+The script sends an extra display's image when its rendered content changes.
+It also runs with just the 24 Advent doors when `--extras` is omitted.
+
 ## Tag firmware
 
 Flash the RF-capable full image from
@@ -146,6 +171,9 @@ Flash the RF-capable full image from
 tag model. For Chroma29 `JA0...B` / `JC0...B`, use the `chroma29` build.
 If you previously flashed the wired-UART-only build, reflash the RF
 image so that the tag can check in to the AP.
+
+The [FOX6 RF profile](https://github.com/amoer03/chroma29-wired-uart/tree/fox6-rf-ui)
+includes the revised status screens and a tested OTA file for these CC1110 tags.
 
 ## Upstream OpenEPaperLink
 

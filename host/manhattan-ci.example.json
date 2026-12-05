@@ -1,0 +1,14 @@
+{
+  "project": "Manhattan",
+  "build": "failed",
+  "runs": [
+    {"tests": 82, "failed": 1},
+    {"tests": 96, "failed": 0},
+    {"tests": 95, "failed": 2},
+    {"tests": 110, "failed": 8},
+    {"tests": 112, "failed": 0},
+    {"tests": 120, "failed": 0},
+    {"tests": 123, "failed": 2},
+    {"tests": 128, "failed": 4}
+  ]
+}

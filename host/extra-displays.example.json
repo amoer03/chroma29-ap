@@ -1,0 +1,5 @@
+{
+  "0000000000000001": {"kind": "acme-skates"},
+  "0000000000000002": {"kind": "ci", "summary": "manhattan-ci.example.json"},
+  "0000000000000003": {"kind": "internet", "since": "2026-12-04"}
+}
