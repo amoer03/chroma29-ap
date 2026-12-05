@@ -50,10 +50,12 @@ uint32_t crc32Update(uint32_t crc, const uint8_t *data, size_t len) {
 }
 
 void writeResponse(JsonDocument &doc) {
+    String body;
+    serializeJson(doc, body);
     String response;
-    response.reserve(384);
+    response.reserve(sizeof(kPrefix) + body.length());
     response += kPrefix;
-    serializeJson(doc, response);
+    response += body;
     response += '\n';
     // One write keeps responses intact even while other tasks print logs.
     Serial.write(reinterpret_cast<const uint8_t *>(response.c_str()), response.length());

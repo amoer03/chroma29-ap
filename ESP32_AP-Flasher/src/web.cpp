@@ -49,7 +49,8 @@ static volatile RestartRequest restartRequest = RestartRequest::None;
 
 WifiManager wm;
 
-SemaphoreHandle_t wsMutex;
+// The local radio can report state before Wi-Fi and the web server start.
+SemaphoreHandle_t wsMutex = xSemaphoreCreateMutex();
 uint32_t lastssidscan = 0;
 
 void wsLog(const String &text) {
@@ -310,7 +311,6 @@ static bool validHotspotPassword(const String &pw) {
 }
 
 void init_web() {
-    wsMutex = xSemaphoreCreateMutex();
     WiFi.mode(WIFI_STA);
     WiFi.setTxPower(static_cast<wifi_power_t>(config.wifiPower));
 
